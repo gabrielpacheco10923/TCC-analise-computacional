@@ -23,18 +23,25 @@ while True:
 
     cv2.imshow("Camera", frame)
 
+    minimo = np.array(cores_HSV["vermelho"][0])
+    maximo = np.array(cores_HSV["vermelho"][1])
+
     recorte = frame[200: 300, 200: 300]
 
     cv2.imshow("Recorte", recorte)
 
     recorte_hsv = cv2.cvtColor(recorte, cv2.COLOR_BGR2HSV)
 
-    media = recorte_hsv.mean(axis=(0, 1))
-    print(media)
+    mascara = cv2.inRange(recorte_hsv,minimo, maximo)
 
-    if cores_HSV["vermelho"][0][0] <= media[0] <= cores_HSV["vermelho"][1][0]:
-         print("Vermelho Detectado")
+    pixelsEncontrados = cv2.countNonZero(mascara)
 
+    pixelTotal = mascara.shape[0] * mascara.shape[1]
+
+    percentual = pixelsEncontrados / pixelTotal
+
+    if percentual >= 0.02:
+        print("Vermelho Encontrado")
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
