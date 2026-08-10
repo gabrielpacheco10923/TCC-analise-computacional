@@ -1,6 +1,12 @@
+import numpy as np
 import cv2
 
+
+
 camera = cv2.VideoCapture(0)
+cores_HSV ={
+"vermelho": ([0,100, 100], [10,255, 255])
+}
 
 if not camera.isOpened():
     print("Não consegui abrir a câmera")
@@ -26,6 +32,8 @@ while True:
     media = recorte_hsv.mean(axis=(0, 1))
     print(media)
 
+    if cores_HSV["vermelho"][0][0] <= media[0] <= cores_HSV["vermelho"][1][0]:
+         print("Vermelho Detectado")
 
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
