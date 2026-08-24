@@ -1,8 +1,6 @@
 import numpy as np
 import cv2
 
-
-
 camera = cv2.VideoCapture(0)
 cores_HSV ={
 "vermelho": ([0,100, 100], [10,255, 255])
