@@ -1,6 +1,8 @@
 import numpy as np
 import cv2
 
+contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
+
 camera = cv2.VideoCapture(0)
 cores_HSV ={
 "vermelho": ([0,100, 100], [10,255, 255])
@@ -38,8 +40,25 @@ while True:
 
     percentual = pixelsEncontrados / pixelTotal
 
-    if percentual >= 0.02:
+    if percentual >= 0.90:
         print("Vermelho Encontrado")
+        contador += 1
+        contador_A += 1
+
+    elif percentual > 0.65 and percentual < 0.89:
+        print("Vermelho Encontrado Nivel De Confiabilidade Alto")
+        contador += 1
+        contador_B += 1
+
+    elif percentual >= 0.45 and percentual < 0.64:
+        print("Vermelho Encontrado Nivel De Confiabilidade Medio")
+        contador += 1
+        contador_C += 1
+
+    elif percentual > 0.01 and percentual < 0.45:
+        print("Produto Com Confiabilidade Baixa!!!")
+        contador += 1
+        contador_D += 1
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
