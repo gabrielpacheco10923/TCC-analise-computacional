@@ -1,19 +1,21 @@
-from pymodbus.client import ModbusTcpClient
+from flask import Flask, render_template, jsonify
 
+app = Flask(__name__)
 
-ip_clp = "127.0.0.1"
-port_clp = 502
+@app.route('/')
+def home():
+    return render_template('index.html')
 
-clp = ModbusTcpClient(ip_clp, port = port_clp)
+@app.route('/dados')
+def dados():
+    valores = {
+        "status": "Aguardando...",
+        "contadorA": 0,
+        "contadorB": 0,
+        "contadorC": 0,
+        "contadorD": 0
+    }
+    return jsonify(valores)
 
-conexao = clp.connect()
-
-if (conexao == True):
-    print("CLP CONECTADO")
-else:
-    print("CLP NAO CONECTADO")
-
-clp.write_coil(9, True,)
-
-valor = clp.read_coils(0)
-print(valor)
+if __name__ == '__main__':
+    app.run(debug=True)
