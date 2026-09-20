@@ -5,10 +5,20 @@ contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
 
 produto_presente = False
 
+
+def cores_HSV():
+    cor = {
+        "vermelho": ([0, 100, 100], [10, 255, 255])
+    }
+    return cor
+
+def calculo_pixels(pixels_encontrados, pixel_total):
+    percentual = pixels_encontrados / pixel_total
+    return percentual
+
+
 camera = cv2.VideoCapture(0)
-cores_HSV ={
-"vermelho": ([0,100, 100], [10,255, 255])
-}
+vermelho_HSV = cores_HSV()
 
 if not camera.isOpened():
     print("Não consegui abrir a câmera")
@@ -24,8 +34,8 @@ while True:
 
     cv2.imshow("Camera", frame)
 
-    minimo = np.array(cores_HSV["vermelho"][0])
-    maximo = np.array(cores_HSV["vermelho"][1])
+    minimo = np.array(vermelho_HSV["vermelho"][0])
+    maximo = np.array(vermelho_HSV["vermelho"][1])
 
     recorte = frame[200: 300, 200: 300]
 
@@ -39,31 +49,31 @@ while True:
 
     pixel_total = mascara.shape[0] * mascara.shape[1]
 
-    percentual = pixels_encontrados / pixel_total
+    nivel = calculo_pixels(pixels_encontrados, pixel_total)
 
-    tem_produto_agora = percentual > 0.05
+    tem_produto_agora = nivel> 0.05
 
     if tem_produto_agora != produto_presente:
         produto_presente = tem_produto_agora
         if (tem_produto_agora):
 
-            if percentual >= 0.90:
+            if nivel >= 0.90:
                 print("Vermelho Encontrado")
                 contador += 1
                 contador_A += 1
 
-            elif percentual > 0.65 and percentual < 0.89:
+            elif nivel > 0.65 and nivel < 0.89:
                 print("Vermelho Encontrado Nivel De Confiabilidade Alto")
 
                 contador += 1
                 contador_B += 1
 
-            elif percentual >= 0.45 and percentual < 0.64:
+            elif nivel >= 0.45 and nivel < 0.64:
                 print("Vermelho Encontrado Nivel De Confiabilidade Medio")
                 contador += 1
                 contador_C += 1
 
-            elif percentual > 0.01 and percentual < 0.45:
+            elif nivel > 0.01 and nivel < 0.45:
                 print("Produto Com Confiabilidade Baixa!!!")
                 contador += 1
                 contador_D += 1
