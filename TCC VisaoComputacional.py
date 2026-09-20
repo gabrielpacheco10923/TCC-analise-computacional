@@ -35,11 +35,11 @@ while True:
 
     mascara = cv2.inRange(recorte_hsv,minimo, maximo)
 
-    pixelsEncontrados = cv2.countNonZero(mascara)
+    pixels_encontrados = cv2.countNonZero(mascara)
 
-    pixelTotal = mascara.shape[0] * mascara.shape[1]
+    pixel_total = mascara.shape[0] * mascara.shape[1]
 
-    percentual = pixelsEncontrados / pixelTotal
+    percentual = pixels_encontrados / pixel_total
 
     tem_produto_agora = percentual > 0.05
 
@@ -68,11 +68,8 @@ while True:
                 contador += 1
                 contador_D += 1
 
-
-
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
-
 
 camera.release()
 cv2.destroyAllWindows()
