@@ -1,10 +1,11 @@
 import numpy as np
 import cv2
+import conexao_clp
+
 
 contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
 
 produto_presente = False
-
 
 def cores_HSV():
     cor = {
@@ -15,7 +16,6 @@ def cores_HSV():
 def calculo_pixels(pixels_encontrados, pixel_total):
     percentual = pixels_encontrados / pixel_total
     return percentual
-
 
 camera = cv2.VideoCapture(0)
 vermelho_HSV = cores_HSV()
@@ -57,7 +57,7 @@ while True:
         produto_presente = tem_produto_agora
         if (tem_produto_agora):
 
-            if nivel >= 0.90:
+            if nivel >= 0.90:#%
                 print("Vermelho Encontrado")
                 contador += 1
                 contador_A += 1
@@ -75,6 +75,7 @@ while True:
 
             elif nivel > 0.01 and nivel < 0.45:
                 print("Produto Com Confiabilidade Baixa!!!")
+                conexao_clp.clp.write_coil(0, True, )
                 contador += 1
                 contador_D += 1
 
