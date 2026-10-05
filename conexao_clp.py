@@ -12,8 +12,3 @@ if (conexao == True):
     print("CLP CONECTADO")
 else:
     print("CLP NAO CONECTADO")
-
-clp.write_coil(9, True,)
-
-valor = clp.read_coils(0)
-print(valor)

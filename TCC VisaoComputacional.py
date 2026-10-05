@@ -1,7 +1,7 @@
 import numpy as np
 import cv2
 import conexao_clp
-
+import keyboard
 
 contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
 
@@ -16,6 +16,15 @@ def cores_HSV():
 def calculo_pixels(pixels_encontrados, pixel_total):
     percentual = pixels_encontrados / pixel_total
     return percentual
+
+if keyboard.is_pressed("L"):
+    conexao_clp.clp.write_coil(0, True, )
+elif keyboard.is_pressed("P"):
+    conexao_clp.clp.write_coil(0, False, )
+elif keyboard.is_pressed("+"):
+    conexao_clp.clp.write_coil(1, True, )
+elif keyboard.is_pressed("-"):
+    conexao_clp.clp.write_coil(1, False, )
 
 camera = cv2.VideoCapture(0)
 vermelho_HSV = cores_HSV()
@@ -57,27 +66,33 @@ while True:
         produto_presente = tem_produto_agora
         if (tem_produto_agora):
 
-            if nivel >= 0.90:#%
+            if nivel >= 0.90 and tem_produto_agora == True:#%
                 print("Vermelho Encontrado")
                 contador += 1
                 contador_A += 1
 
-            elif nivel > 0.65 and nivel < 0.89:
+            elif nivel > 0.65 and nivel < 0.89 and tem_produto_agora == True:
                 print("Vermelho Encontrado Nivel De Confiabilidade Alto")
 
                 contador += 1
                 contador_B += 1
 
-            elif nivel >= 0.45 and nivel < 0.64:
+            elif nivel >= 0.45 and nivel < 0.64 and tem_produto_agora == True:
                 print("Vermelho Encontrado Nivel De Confiabilidade Medio")
+                conexao_clp.clp.write_coil(3, True, )
                 contador += 1
                 contador_C += 1
 
-            elif nivel > 0.01 and nivel < 0.45:
+            elif nivel > 0.01 and nivel < 0.45 and tem_produto_agora == True:
                 print("Produto Com Confiabilidade Baixa!!!")
-                conexao_clp.clp.write_coil(0, True, )
+                conexao_clp.clp.write_coil(2, True, )
                 contador += 1
                 contador_D += 1
+
+            else:
+                conexao_clp.clp.write_coil(2, False, )
+                conexao_clp.clp.write_coil(3, False, )
+                conexao_clp.clp.write_coil(4, False, )
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
