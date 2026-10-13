@@ -6,6 +6,8 @@ import keyboard
 contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
 
 produto_presente = False
+nivel_maximo = 0
+
 
 def cores_HSV():
     cor = {
@@ -13,27 +15,29 @@ def cores_HSV():
     }
     return cor
 
+
 def calculo_pixels(pixels_encontrados, pixel_total):
     percentual = pixels_encontrados / pixel_total
     return percentual
 
-if keyboard.is_pressed("L"):
-    conexao_clp.clp.write_coil(0, True, )
-elif keyboard.is_pressed("P"):
-    conexao_clp.clp.write_coil(0, False, )
-elif keyboard.is_pressed("+"):
-    conexao_clp.clp.write_coil(1, True, )
-elif keyboard.is_pressed("-"):
-    conexao_clp.clp.write_coil(1, False, )
 
 camera = cv2.VideoCapture(0)
 vermelho_HSV = cores_HSV()
 
 if not camera.isOpened():
-    print("Não consegui abrir a câmera")
+    print("Não Foi Possivel Usar A Câmera")
     exit()
 
 while True:
+
+    if keyboard.is_pressed("L"):
+        conexao_clp.clp.write_coil(0, True)
+    elif keyboard.is_pressed("P"):
+        conexao_clp.clp.write_coil(0, False)
+    elif keyboard.is_pressed("+"):
+        conexao_clp.clp.write_coil(1, True)
+    elif keyboard.is_pressed("-"):
+        conexao_clp.clp.write_coil(1, False)
 
     ret, frame = camera.read()
 
@@ -52,7 +56,7 @@ while True:
 
     recorte_hsv = cv2.cvtColor(recorte, cv2.COLOR_BGR2HSV)
 
-    mascara = cv2.inRange(recorte_hsv,minimo, maximo)
+    mascara = cv2.inRange(recorte_hsv, minimo, maximo)
 
     pixels_encontrados = cv2.countNonZero(mascara)
 
@@ -60,39 +64,33 @@ while True:
 
     nivel = calculo_pixels(pixels_encontrados, pixel_total)
 
-    tem_produto_agora = nivel> 0.05
+    tem_produto_agora = nivel > 0.05
+
+    if tem_produto_agora and nivel > nivel_maximo:
+        nivel_maximo = nivel
 
     if tem_produto_agora != produto_presente:
         produto_presente = tem_produto_agora
-        if (tem_produto_agora):
 
-            if nivel >= 0.90 and tem_produto_agora == True:#%
-                print("Vermelho Encontrado")
+        if not tem_produto_agora:
+
+            if nivel_maximo >= 0.90:
+                print(f"Vermelho Encontrado ({nivel_maximo:.2f})")
                 contador += 1
                 contador_A += 1
 
-            elif nivel > 0.65 and nivel < 0.89 and tem_produto_agora == True:
-                print("Vermelho Encontrado Nivel De Confiabilidade Alto")
-
+            elif nivel_maximo >= 0.65:
+                print(f"Vermelho Encontrado Nivel De Confiabilidade Alto ({nivel_maximo:.2f})")
                 contador += 1
                 contador_B += 1
 
-            elif nivel >= 0.45 and nivel < 0.64 and tem_produto_agora == True:
-                print("Vermelho Encontrado Nivel De Confiabilidade Medio")
-                conexao_clp.clp.write_coil(3, True, )
-                contador += 1
-                contador_C += 1
-
-            elif nivel > 0.01 and nivel < 0.45 and tem_produto_agora == True:
-                print("Produto Com Confiabilidade Baixa!!!")
-                conexao_clp.clp.write_coil(2, True, )
+            else:
+                print(f"Produto Com Confiabilidade Baixa!!! ({nivel_maximo:.2f})")
+                conexao_clp.clp.write_coil(2, True)
                 contador += 1
                 contador_D += 1
 
-            else:
-                conexao_clp.clp.write_coil(2, False, )
-                conexao_clp.clp.write_coil(3, False, )
-                conexao_clp.clp.write_coil(4, False, )
+            nivel_maximo = 0
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
