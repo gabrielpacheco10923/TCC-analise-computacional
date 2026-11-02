@@ -1,9 +1,13 @@
+
 import streamlit as st
 import pandas as pd
 from database import init_db, get_summary, get_inspections, get_status, get_latest_plc_snapshot
+from streamlit_autorefresh import st_autorefresh
 
 st.set_page_config(page_title="TCC | Inspeção Visual", page_icon="🏭", layout="wide")
 init_db()
+st_autorefresh(interval=2000, key="atualizacao_dashboard")
+
 st.markdown("<style>.stApp{background:#071321;color:#e8f0fc}[data-testid='stSidebar']{background:#0b1727;border-right:1px solid #20354d}[data-testid='stMetric']{background:#10243a;border:1px solid #203a55;padding:14px;border-radius:12px}.block-container{padding-top:1.2rem}h1,h2,h3{color:#edf5ff}</style>", unsafe_allow_html=True)
 
 with st.sidebar:
