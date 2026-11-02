@@ -3,23 +3,30 @@ import cv2
 import conexao_clp
 import keyboard
 import time
+from inspection_bridge import log_inspection
 
+COIL_ESTEIRA = 1
 COIL_ATUADOR_1 = 2
 COIL_ATUADOR_2 = 3
-conexao_clp.clp.write_coil(1, True)
 
 ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
 DURACAO_ACIONAMENTO = 1.0
 
-contador, contador_A, contador_B, contador_C, contador_D = 0, 0, 0, 0, 0
+# limites da triagem (valores de chute, calibrar no laboratório com valores media baixa de valores de pico)
+LIMITE_VERMELHA = 0.90
+LIMITE_MISTA = 0.25
+
+contador, contador_A, contador_B, contador_C = 0, 0, 0, 0
 produto_presente = False
 nivel_maximo = 0
 agendamentos = []
 
+
 def acionar(coil, valor):
     conexao_clp.clp.write_coil(coil, valor)
     print("coil", coil, "->", valor)
+
 
 def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
@@ -31,6 +38,7 @@ def agendar(coil, atraso):
         "desliga_em": desliga_em,
         "ligado": False,
     })
+
 
 def verificar_agendamentos():
     agora = time.monotonic()
@@ -46,15 +54,18 @@ def verificar_agendamentos():
 
             agendamentos.remove(ag)
 
+
 def cores_HSV():
     cor = {
         "vermelho": ([0, 100, 100], [10, 255, 255])
     }
     return cor
 
+
 def calculo_pixels(pixels_encontrados, pixel_total):
     percentual = pixels_encontrados / pixel_total
     return percentual
+
 
 camera = cv2.VideoCapture(0)
 vermelho_HSV = cores_HSV()
@@ -63,12 +74,14 @@ if not camera.isOpened():
     print("Não Foi Possivel Usar A Câmera")
     exit()
 
-acionar(COIL_ATUADOR_1, False)
-acionar(COIL_ATUADOR_2, False)
-
 teclas_anteriores = set()
 
 try:
+    # estado inicial: atuadores recuados e esteira ligada
+    acionar(COIL_ATUADOR_1, False)
+    acionar(COIL_ATUADOR_2, False)
+    acionar(COIL_ESTEIRA, True)
+
     while True:
 
         teclas_atuais = {
@@ -127,21 +140,43 @@ try:
 
             if not tem_produto_agora:
 
-                if nivel_maximo >= 0.90:
-                    print(f"Vermelho Encontrado ({nivel_maximo:.2f})")
-                    contador += 1
-                    contador_A += 1
-
-                elif nivel_maximo >= 0.65:
-                    print(f"Vermelho Encontrado Nivel De Confiabilidade Alto ({nivel_maximo:.2f})")
-                    contador += 1
-                    contador_B += 1
-
-                else:
-                    print(f"Produto Com Confiabilidade Baixa!!! ({nivel_maximo:.2f})")
+                if nivel_maximo >= LIMITE_VERMELHA:
+                    print(f"Peça toda vermelha ({nivel_maximo:.2f}) -> atuador 1")
                     agendar(COIL_ATUADOR_1, ATRASO_ATUADOR_1)
                     contador += 1
-                    contador_D += 1
+                    contador_A += 1
+                    log_inspection(
+                        result="REPROVADA",
+                        match_percent=nivel_maximo * 100,
+                        color_name="vermelho",
+                        defect="Peça toda vermelha",
+                        details={"classificacao": "A"}
+                    )
+
+                elif nivel_maximo >= LIMITE_MISTA:
+                    print(f"Peça mista ({nivel_maximo:.2f}) -> atuador 2")
+                    agendar(COIL_ATUADOR_2, ATRASO_ATUADOR_2)
+                    contador += 1
+                    contador_B += 1
+                    log_inspection(
+                        result="REPROVADA",
+                        match_percent=nivel_maximo * 100,
+                        color_name="vermelho",
+                        defect="Peça mista",
+                        details={"classificacao": "B"}
+                    )
+
+                else:
+                    print(f"Outra cor ({nivel_maximo:.2f}) -> passa reto")
+                    contador += 1
+                    contador_C += 1
+                    log_inspection(
+                        result="APROVADA",
+                        match_percent=nivel_maximo * 100,
+                        color_name="vermelho",
+                        defect=None,
+                        details={"classificacao": "C"}
+                    )
 
                 nivel_maximo = 0
 
@@ -151,18 +186,11 @@ try:
             break
 
 finally:
-    for ag in agendamentos:
-        if ag["ligado"]:
-            try:
-                acionar(ag["coil"], False)
-            except Exception:
-                pass
-
-    for coil in [COIL_ATUADOR_1, COIL_ATUADOR_2]:
+    for coil in [COIL_ATUADOR_1, COIL_ATUADOR_2, COIL_ESTEIRA]:
         try:
             acionar(coil, False)
         except Exception as erro:
-            print(f"Erro ao desligar bobina {coil}: {erro}")
+            print(f"Erro ao desligar coil {coil}: {erro}")
 
     camera.release()
     cv2.destroyAllWindows()
