@@ -12,10 +12,11 @@ COIL_ATUADOR_2 = 3
 ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
 DURACAO_ACIONAMENTO = 1.0
+TEMPO_RECUO = 0.5
 
 # limites da triagem (valores de chute, calibrar no laboratório com valores media baixa de valores de pico)
-LIMITE_VERMELHA = 0.90
-LIMITE_MISTA = 0.25
+LIMITE_VERMELHA = 0.50
+LIMITE_MISTA = 0.05
 
 contador, contador_A, contador_B, contador_C = 0, 0, 0, 0
 produto_presente = False
@@ -28,9 +29,23 @@ def acionar(coil, valor):
     print("coil", coil, "->", valor)
 
 
+def registrar(**dados):
+    # o dashboard nunca pode derrubar a esteira: se der erro, avisa e segue
+    try:
+        log_inspection(**dados)
+    except Exception as erro:
+        print(f"Erro ao registrar no dashboard: {erro}")
+
+
 def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
     desliga_em = liga_em + DURACAO_ACIONAMENTO
+
+    # já existe um pulso desse atuador que ainda não terminou (ou acabou de terminar)?
+    for ag in agendamentos:
+        if ag["coil"] == coil and liga_em <= ag["desliga_em"] + TEMPO_RECUO:
+            ag["desliga_em"] = max(ag["desliga_em"], desliga_em)
+            return
 
     agendamentos.append({
         "coil": coil,
@@ -145,7 +160,7 @@ try:
                     agendar(COIL_ATUADOR_1, ATRASO_ATUADOR_1)
                     contador += 1
                     contador_A += 1
-                    log_inspection(
+                    registrar(
                         result="REPROVADA",
                         match_percent=nivel_maximo * 100,
                         color_name="vermelho",
@@ -153,12 +168,12 @@ try:
                         details={"classificacao": "A"}
                     )
 
-                elif nivel_maximo >= LIMITE_MISTA:
+                elif nivel_maximo >= LIMITE_MISTA and nivel_maximo <=LIMITE_VERMELHA:
                     print(f"Peça mista ({nivel_maximo:.2f}) -> atuador 2")
                     agendar(COIL_ATUADOR_2, ATRASO_ATUADOR_2)
                     contador += 1
                     contador_B += 1
-                    log_inspection(
+                    registrar(
                         result="REPROVADA",
                         match_percent=nivel_maximo * 100,
                         color_name="vermelho",
@@ -170,7 +185,7 @@ try:
                     print(f"Outra cor ({nivel_maximo:.2f}) -> passa reto")
                     contador += 1
                     contador_C += 1
-                    log_inspection(
+                    registrar(
                         result="APROVADA",
                         match_percent=nivel_maximo * 100,
                         color_name="vermelho",
