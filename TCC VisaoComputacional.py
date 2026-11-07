@@ -9,19 +9,29 @@ COIL_ESTEIRA = 1
 COIL_ATUADOR_1 = 2
 COIL_ATUADOR_2 = 3
 
+
+ENDERECO_SENSOR_CAPACITIVO = 0   # I1
+ENDERECO_SENSOR_INDUTIVO = 1     # I2
+
+
+USAR_SENSOR = True
+
 ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
 DURACAO_ACIONAMENTO = 1.0
 TEMPO_RECUO = 0.5
 
 # limites da triagem (valores de chute, calibrar no laboratório com valores media baixa de valores de pico)
-LIMITE_VERMELHA = 0.50
-LIMITE_MISTA = 0.05
+LIMITE_VERMELHA = 0.90
+LIMITE_MISTA = 0.25
 
 contador, contador_A, contador_B, contador_C = 0, 0, 0, 0
 produto_presente = False
 nivel_maximo = 0
 agendamentos = []
+
+sensor_capacitivo_ultimo = False
+sensor_erro_avisado = False
 
 
 def acionar(coil, valor):
@@ -29,8 +39,26 @@ def acionar(coil, valor):
     print("coil", coil, "->", valor)
 
 
+def ler_sensor_capacitivo():
+
+    global sensor_capacitivo_ultimo, sensor_erro_avisado
+    try:
+        resposta = conexao_clp.clp.read_discrete_inputs(ENDERECO_SENSOR_CAPACITIVO)
+        if resposta.isError():
+            if not sensor_erro_avisado:
+                print(f"Erro ao ler o sensor: {resposta}")
+                sensor_erro_avisado = True
+        else:
+            sensor_capacitivo_ultimo = bool(resposta.bits[0]) #INVERTER CASO SENSOR PNP!!!
+            sensor_erro_avisado = False
+    except Exception as erro:
+        if not sensor_erro_avisado:
+            print(f"Erro ao ler o sensor: {erro}")
+            sensor_erro_avisado = True
+    return sensor_capacitivo_ultimo
+
+
 def registrar(**dados):
-    # o dashboard nunca pode derrubar a esteira: se der erro, avisa e segue
     try:
         log_inspection(**dados)
     except Exception as erro:
@@ -41,7 +69,6 @@ def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
     desliga_em = liga_em + DURACAO_ACIONAMENTO
 
-    # já existe um pulso desse atuador que ainda não terminou (ou acabou de terminar)?
     for ag in agendamentos:
         if ag["coil"] == coil and liga_em <= ag["desliga_em"] + TEMPO_RECUO:
             ag["desliga_em"] = max(ag["desliga_em"], desliga_em)
@@ -92,7 +119,7 @@ if not camera.isOpened():
 teclas_anteriores = set()
 
 try:
-    # estado inicial: atuadores recuados e esteira ligada
+   #Estado Inicial Dos Atuadores/coils
     acionar(COIL_ATUADOR_1, False)
     acionar(COIL_ATUADOR_2, False)
     acionar(COIL_ESTEIRA, True)
@@ -145,7 +172,11 @@ try:
 
         nivel = calculo_pixels(pixels_encontrados, pixel_total)
 
-        tem_produto_agora = nivel > 0.05
+        # presenca da peca: sensor (laboratorio) ou nivel de vermelho (casa)
+        if USAR_SENSOR:
+            tem_produto_agora = ler_sensor_capacitivo()
+        else:
+            tem_produto_agora = nivel > 0.05
 
         if tem_produto_agora and nivel > nivel_maximo:
             nivel_maximo = nivel
@@ -168,7 +199,7 @@ try:
                         details={"classificacao": "A"}
                     )
 
-                elif nivel_maximo >= LIMITE_MISTA and nivel_maximo <=LIMITE_VERMELHA:
+                elif nivel_maximo >= LIMITE_MISTA:
                     print(f"Peça mista ({nivel_maximo:.2f}) -> atuador 2")
                     agendar(COIL_ATUADOR_2, ATRASO_ATUADOR_2)
                     contador += 1
