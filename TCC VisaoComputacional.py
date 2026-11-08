@@ -15,6 +15,7 @@ ENDERECO_SENSOR_INDUTIVO = 1     # I2
 
 
 USAR_SENSOR = True
+SENSOR_INVERTIDO = False   # True se o sensor for NC (normalmente fechado)
 
 ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
@@ -49,7 +50,7 @@ def ler_sensor_capacitivo():
                 print(f"Erro ao ler o sensor: {resposta}")
                 sensor_erro_avisado = True
         else:
-            sensor_capacitivo_ultimo = bool(resposta.bits[0]) #INVERTER CASO SENSOR PNP!!!
+            sensor_capacitivo_ultimo = bool(resposta.bits[0]) != SENSOR_INVERTIDO
             sensor_erro_avisado = False
     except Exception as erro:
         if not sensor_erro_avisado:
