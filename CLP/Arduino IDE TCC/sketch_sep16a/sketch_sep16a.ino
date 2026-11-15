@@ -16,8 +16,11 @@ ModbusTCPServer modbusServer;
 const int saida[3] = {D0, D1, D2};
 
 // Pinos das entradas físicas
-// I1 = Capacitivo, I2 = Rampa atuador 1, I3 = Rampa atuador 2
-const int entrada[3] = {A0, A1, A2};
+// I1 = Sensor Capacitivo
+// I2 = Sensor Indutivo
+// I3 = Sensor Rampa 1
+// I4 = Sensor Rampa 2
+const int entrada[4] = {A0, A1, A2, A3};
 
 void setup() {
   Serial.begin(9600);
@@ -29,7 +32,7 @@ void setup() {
   }
 
   // Configura os pinos de entrada dos sensores
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     pinMode(entrada[i], INPUT);
   }
 
@@ -44,8 +47,8 @@ void setup() {
   // Configura Coils (Endereços 0, 1, 2, 3)
   modbusServer.configureCoils(0x00, 4);
 
-  // Configura Discrete Inputs (Endereços 0, 1 e 2)
-  modbusServer.configureDiscreteInputs(0x00, 3);
+  // Configura Discrete Inputs (Endereços 0, 1, 2 e 3)
+  modbusServer.configureDiscreteInputs(0x00, 4);
 
   Serial.println("Opta Modbus TCP Rodando com Sucesso!");
 }
@@ -60,7 +63,7 @@ void loop() {
       modbusServer.poll();
 
       // 1. Lê os sensores físicos e atualiza as Discrete Inputs
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 4; i++) {
         int estadoSensor = digitalRead(entrada[i]);
         modbusServer.discreteInputWrite(0x00 + i, estadoSensor);
       }

@@ -5,6 +5,19 @@ import keyboard
 import time
 from inspection_bridge import log_inspection
 
+
+# COILS (Saídas)
+# 0 = Sistema
+# 1 = Esteira
+# 2 = Atuador 1
+# 3 = Atuador 2
+
+# DISCRETE INPUTS (Entradas)
+# 0 = I1 - Sensor Capacitivo
+# 1 = I2 - Sensor Indutivo
+# 2 = I3 - Sensor Rampa 1
+# 3 = I4 - Sensor Rampa 2
+
 COIL_ESTEIRA = 1
 COIL_ATUADOR_1 = 2
 COIL_ATUADOR_2 = 3
