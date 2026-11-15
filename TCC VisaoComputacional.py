@@ -15,7 +15,7 @@ ENDERECO_SENSOR_INDUTIVO = 1     # I2
 
 
 USAR_SENSOR = True
-SENSOR_INVERTIDO = False   # True se o sensor for NC (normalmente fechado)
+SENSOR_INVERTIDO = False   # True se o sensor for NC
 
 ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
