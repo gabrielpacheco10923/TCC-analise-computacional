@@ -49,8 +49,12 @@ sensor_erro_avisado = False
 
 
 def acionar(coil, valor):
-    conexao_clp.clp.write_coil(coil, valor)
-    print("coil", coil, "->", valor)
+    resposta = conexao_clp.clp.write_coil(coil, valor)
+
+    if resposta.isError():
+        print(f"ERRO ao acionar coil {coil}: {resposta}")
+    else:
+        print("coil", coil, "->", valor)
 
 
 def ler_sensor_capacitivo():
