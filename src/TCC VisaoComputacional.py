@@ -3,8 +3,10 @@ import cv2
 import conexao_clp
 import keyboard
 import time
-from CLP.database.inspection_bridge import log_inspection
-
+from CLP.database.inspection_bridge import (
+    log_inspection,
+    set_component_status
+)
 
 # COILS (Saídas)
 # 0 = Sistema
@@ -23,28 +25,34 @@ COIL_ATUADOR_1 = 2
 COIL_ATUADOR_2 = 3
 
 
-ENDERECO_SENSOR_CAPACITIVO = 0   # I1
-ENDERECO_SENSOR_INDUTIVO = 1     # I2
+ENDERECO_SENSOR_CAPACITIVO = 0
+ENDERECO_SENSOR_INDUTIVO = 1
 
 
-USAR_SENSOR = True
-SENSOR_INVERTIDO = False   # True se o sensor for NC
+USAR_SENSOR = True  # Habilita o I1 somente para contagem
+SENSOR_INVERTIDO = True
 
-ATRASO_ATUADOR_1 = 1.0
+ATRASO_ATUADOR_1 = 1.0  # calibrar no lab
 ATRASO_ATUADOR_2 = 1.0
 DURACAO_ACIONAMENTO = 1.0
 TEMPO_RECUO = 0.5
 
-# limites da triagem (valores de chute, calibrar no laboratório com valores media baixa de valores de pico)
-LIMITE_VERMELHA = 0.90
-LIMITE_MISTA = 0.25
+# Limites da triagem
+LIMITE_VERMELHA = 0.10  # calibrar no lab
+LIMITE_VERDE = 0.10
 
 contador, contador_A, contador_B, contador_C = 0, 0, 0, 0
+contador_sensor = 0
+
 produto_presente = False
-nivel_maximo = 0
+
+nivel_vermelho_maximo = 0
+nivel_verde_maximo = 0
+
 agendamentos = []
 
 sensor_capacitivo_ultimo = False
+sensor_capacitivo_anterior = False
 sensor_erro_avisado = False
 
 
@@ -83,6 +91,17 @@ def registrar(**dados):
         print(f"Erro ao registrar no dashboard: {erro}")
 
 
+def atualizar_contagem_sensor():
+    try:
+        set_component_status(
+            "Sensor capacitivo I1",
+            "Contagem",
+            f"Peças detectadas pelo I1: {contador_sensor}"
+        )
+    except Exception as erro:
+        print(f"Erro ao atualizar contagem do I1 no dashboard: {erro}")
+
+
 def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
     desliga_em = liga_em + DURACAO_ACIONAMENTO
@@ -117,7 +136,8 @@ def verificar_agendamentos():
 
 def cores_HSV():
     cor = {
-        "vermelho": ([0, 100, 100], [10, 255, 255])
+        "vermelho": ([0, 100, 100], [10, 255, 255]),
+        "verde": ([40, 80, 70], [85, 255, 255])
     }
     return cor
 
@@ -128,7 +148,7 @@ def calculo_pixels(pixels_encontrados, pixel_total):
 
 
 camera = cv2.VideoCapture(0)
-vermelho_HSV = cores_HSV()
+cores = cores_HSV()
 
 if not camera.isOpened():
     print("Não Foi Possivel Usar A Câmera")
@@ -137,10 +157,12 @@ if not camera.isOpened():
 teclas_anteriores = set()
 
 try:
-   #Estado Inicial Dos Atuadores/coils
+    # Estado inicial dos atuadores/coils
     acionar(COIL_ATUADOR_1, False)
     acionar(COIL_ATUADOR_2, False)
     acionar(COIL_ESTEIRA, True)
+
+    atualizar_contagem_sensor()
 
     while True:
 
@@ -171,10 +193,17 @@ try:
             print("Não consegui capturar o frame")
             break
 
-        cv2.imshow("Camera", frame)
+        if USAR_SENSOR:
+            sensor_capacitivo_atual = ler_sensor_capacitivo()
 
-        minimo = np.array(vermelho_HSV["vermelho"][0])
-        maximo = np.array(vermelho_HSV["vermelho"][1])
+            if sensor_capacitivo_atual and not sensor_capacitivo_anterior:
+                contador_sensor += 1
+                print(f"Contagem pelo I1: {contador_sensor}")
+                atualizar_contagem_sensor()
+
+            sensor_capacitivo_anterior = sensor_capacitivo_atual
+
+        cv2.imshow("Camera", frame)
 
         recorte = frame[200:300, 200:300]
 
@@ -182,67 +211,100 @@ try:
 
         recorte_hsv = cv2.cvtColor(recorte, cv2.COLOR_BGR2HSV)
 
-        mascara = cv2.inRange(recorte_hsv, minimo, maximo)
+        # Detecção do vermelho
+        minimo_vermelho = np.array(cores["vermelho"][0])
+        maximo_vermelho = np.array(cores["vermelho"][1])
 
-        pixels_encontrados = cv2.countNonZero(mascara)
+        mascara_vermelho = cv2.inRange(
+            recorte_hsv, minimo_vermelho, maximo_vermelho
+        )
 
-        pixel_total = mascara.shape[0] * mascara.shape[1]
+        pixels_vermelhos = cv2.countNonZero(mascara_vermelho)
 
-        nivel = calculo_pixels(pixels_encontrados, pixel_total)
+        # Detecção do verde
+        minimo_verde = np.array(cores["verde"][0])
+        maximo_verde = np.array(cores["verde"][1])
 
-        # presenca da peca: sensor (laboratorio) ou nivel de vermelho (casa)
-        if USAR_SENSOR:
-            tem_produto_agora = ler_sensor_capacitivo()
-        else:
-            tem_produto_agora = nivel > 0.05
+        mascara_verde = cv2.inRange(
+            recorte_hsv, minimo_verde, maximo_verde
+        )
 
-        if tem_produto_agora and nivel > nivel_maximo:
-            nivel_maximo = nivel
+        pixels_verdes = cv2.countNonZero(mascara_verde)
+
+        pixel_total = mascara_vermelho.shape[0] * mascara_vermelho.shape[1]
+
+        nivel_vermelho = calculo_pixels(pixels_vermelhos, pixel_total)
+        nivel_verde = calculo_pixels(pixels_verdes, pixel_total)
+
+
+        tem_produto_agora = max(nivel_vermelho, nivel_verde) > 0.05
+
+        if tem_produto_agora:
+            if nivel_vermelho > nivel_vermelho_maximo:
+                nivel_vermelho_maximo = nivel_vermelho
+
+            if nivel_verde > nivel_verde_maximo:
+                nivel_verde_maximo = nivel_verde
 
         if tem_produto_agora != produto_presente:
             produto_presente = tem_produto_agora
 
             if not tem_produto_agora:
 
-                if nivel_maximo >= LIMITE_VERMELHA:
-                    print(f"Peça toda vermelha ({nivel_maximo:.2f}) -> atuador 1")
+                vermelho_detectado = nivel_vermelho_maximo >= LIMITE_VERMELHA
+                verde_detectado = nivel_verde_maximo >= LIMITE_VERDE
+
+                if vermelho_detectado and (
+                    not verde_detectado or nivel_vermelho_maximo >= nivel_verde_maximo
+                ):
+                    print(f"Peça vermelha ({nivel_vermelho_maximo:.2f}) -> atuador 1")
                     agendar(COIL_ATUADOR_1, ATRASO_ATUADOR_1)
                     contador += 1
                     contador_A += 1
                     registrar(
                         result="REPROVADA",
-                        match_percent=nivel_maximo * 100,
+                        match_percent=nivel_vermelho_maximo * 100,
                         color_name="vermelho",
-                        defect="Peça toda vermelha",
-                        details={"classificacao": "A"}
+                        defect="Peça vermelha",
+                        details={
+                            "classificacao": "A",
+                            "contador_sensor_I1": contador_sensor
+                        }
                     )
 
-                elif nivel_maximo >= LIMITE_MISTA:
-                    print(f"Peça mista ({nivel_maximo:.2f}) -> atuador 2")
+                elif verde_detectado:
+                    print(f"Peça verde ({nivel_verde_maximo:.2f}) -> atuador 2")
                     agendar(COIL_ATUADOR_2, ATRASO_ATUADOR_2)
                     contador += 1
                     contador_B += 1
                     registrar(
                         result="REPROVADA",
-                        match_percent=nivel_maximo * 100,
-                        color_name="vermelho",
-                        defect="Peça mista",
-                        details={"classificacao": "B"}
+                        match_percent=nivel_verde_maximo * 100,
+                        color_name="verde",
+                        defect="Peça verde",
+                        details={
+                            "classificacao": "B",
+                            "contador_sensor_I1": contador_sensor
+                        }
                     )
 
                 else:
-                    print(f"Outra cor ({nivel_maximo:.2f}) -> passa reto")
+                    print("Outra cor -> passa reto")
                     contador += 1
                     contador_C += 1
                     registrar(
                         result="APROVADA",
-                        match_percent=nivel_maximo * 100,
-                        color_name="vermelho",
+                        match_percent=max(nivel_vermelho_maximo, nivel_verde_maximo) * 100,
+                        color_name="outra cor",
                         defect=None,
-                        details={"classificacao": "C"}
+                        details={
+                            "classificacao": "C",
+                            "contador_sensor_I1": contador_sensor
+                        }
                     )
 
-                nivel_maximo = 0
+                nivel_vermelho_maximo = 0
+                nivel_verde_maximo = 0
 
         verificar_agendamentos()
 
