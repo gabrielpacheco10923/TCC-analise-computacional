@@ -1,11 +1,11 @@
 # TCC — Dashboard integrado ao código enviado
 
 ## Arquivos principais
-- `app.py`: dashboard Streamlit.
-- `database.py`: banco SQLite local (`inspecoes.db`).
-- `inspection_bridge.py`: funções usadas pelo programa de inspeção para salvar dados.
+- `dashboard/app.py`: dashboard Streamlit.
+- `CLP/database/database.py`: banco SQLite local (`inspecoes.db`).
+- `CLP/database/inspection_bridge.py`: funções usadas pelo programa de inspeção para salvar dados.
 - `TCC VisaoComputacional.py`: versão do seu programa principal integrada ao dashboard.
-- `conexao_clp.py`: arquivo de conexão enviado por você, mantido separado.
+- `src/conexao_clp.py`: arquivo de conexão enviado por você, mantido separado.
 - `requirements.txt`: dependências.
 - `INICIAR_DASHBOARD.bat`: atalho para iniciar a interface.
 
@@ -17,7 +17,7 @@
 5. Deixe os dois terminais abertos. O dashboard usa o mesmo arquivo local `inspecoes.db` para mostrar os registros.
 
 ## Antes de testar
-- O arquivo `conexao_clp.py` continua com `127.0.0.1:502`, exatamente como enviado. Isso serve apenas se o simulador Modbus estiver no mesmo PC. Para o Finder OPTA físico, substitua pelo IP real dele.
+- O arquivo `src/conexao_clp.py` continua com `127.0.0.1:502`, exatamente como enviado. Isso serve apenas se o simulador Modbus estiver no mesmo PC. Para o Finder OPTA físico, substitua pelo IP real dele.
 - O programa mantém a análise HSV, região `frame[200:300, 200:300]`, limite de presença `0.05`, critérios A `>= 0.90`, B `>= 0.65` e a reprovação abaixo disso. O percentual é multiplicado por 100 apenas ao registrar no dashboard.
 - A categoria C continua sem regra porque não havia regra C no código original.
 - A coil 2 continua sendo acionada em reprovação e não é resetada automaticamente, preservando o comportamento original. Confirme a lógica do CLP antes de conectar atuadores.

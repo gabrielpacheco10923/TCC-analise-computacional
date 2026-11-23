@@ -3,7 +3,7 @@ import cv2
 import conexao_clp
 import keyboard
 import time
-from inspection_bridge import log_inspection
+from CLP.database.inspection_bridge import log_inspection
 
 
 # COILS (Saídas)

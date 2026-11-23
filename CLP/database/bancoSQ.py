@@ -1,6 +1,6 @@
 import sqlite3
 
-conexao = sqlite3.connect("CLP/database/inspecoes.db")
+conexao = sqlite3.connect("inspecoes.db")
 
 cursor = conexao.cursor()
 
@@ -19,7 +19,7 @@ conexao.close()
 
 
 def salvar_inspecao(classificacao, nivel_cor, resultado):
-    conexao = sqlite3.connect("CLP/database/inspecoes.db")
+    conexao = sqlite3.connect("inspecoes.db")
     cursor = conexao.cursor()
 
     cursor.execute("""
@@ -33,7 +33,7 @@ def salvar_inspecao(classificacao, nivel_cor, resultado):
 
 salvar_inspecao("B", 0.78, "Reprovado")
 
-conexao = sqlite3.connect("CLP/database/inspecoes.db")
+conexao = sqlite3.connect("inspecoes.db")
 cursor = conexao.cursor()
 
 cursor.execute("SELECT * FROM inspecoes")
