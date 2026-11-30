@@ -4,9 +4,11 @@ import cv2
 import conexao_clp
 import keyboard
 import time
-from CLP.database.inspection_bridge import (
-    log_inspection,
-    set_component_status
+from CLP.database.database import (
+    init_db,
+    add_inspection,
+    set_status,
+    publish_plc_snapshot as _publish_plc_snapshot
 )
 
 # COILS (Saídas)
@@ -20,6 +22,13 @@ from CLP.database.inspection_bridge import (
 # 1 = I2 - Sensor Indutivo
 # 2 = I3 - Sensor Rampa 1
 # 3 = I4 - Sensor Rampa 2
+
+# Faixas HSV (H: 0-179, S: 0-255, V: 0-255) - calibrar no lab
+HSV_VERMELHO_MIN = [0, 100, 100]
+HSV_VERMELHO_MAX = [10, 255, 255]
+HSV_VERDE_MIN = [40, 80, 70]
+HSV_VERDE_MAX = [85, 255, 255]
+
 
 COIL_ESTEIRA = 1
 COIL_ATUADOR_1 = 2
@@ -87,21 +96,20 @@ def ler_sensor_capacitivo():
 
 def registrar(**dados):
     try:
-        log_inspection(**dados)
+        add_inspection(**dados)
     except Exception as erro:
         print(f"Erro ao registrar no dashboard: {erro}")
 
 
 def atualizar_contagem_sensor():
     try:
-        set_component_status(
-            "Sensor capacitivo I1",
+        set_status(
+            "opta",
             "Contagem",
             f"Peças detectadas pelo I1: {contador_sensor}"
         )
     except Exception as erro:
         print(f"Erro ao atualizar contagem do I1 no dashboard: {erro}")
-
 
 def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
@@ -137,8 +145,8 @@ def verificar_agendamentos():
 
 def cores_HSV():
     cor = {
-        "vermelho": ([0, 100, 100], [10, 255, 255]),
-        "verde": ([40, 80, 70], [85, 255, 255])
+        "vermelho": (HSV_VERMELHO_MIN, HSV_VERMELHO_MAX),
+        "verde": (HSV_VERDE_MIN, HSV_VERDE_MAX)
     }
     return cor
 
@@ -199,7 +207,6 @@ try:
 
             if sensor_capacitivo_atual and not sensor_capacitivo_anterior:
                 contador_sensor += 1
-                print(f"Contagem pelo I1: {contador_sensor}")
                 atualizar_contagem_sensor()
 
             sensor_capacitivo_anterior = sensor_capacitivo_atual
