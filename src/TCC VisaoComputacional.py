@@ -18,12 +18,12 @@ from CLP.database.database import (
 # 3 = Atuador 2
 
 # DISCRETE INPUTS (Entradas)
-# 0 = I1 - Sensor Capacitivo
+# 0 = I1 - Sensor Óptico
 # 1 = I2 - Sensor Indutivo
 # 2 = I3 - Sensor Rampa 1
 # 3 = I4 - Sensor Rampa 2
 
-# Faixas HSV (H: 0-179, S: 0-255, V: 0-255) - calibrar no lab
+# Faixas HSV (H: 0-179, S: 0-255, V: 0-255)
 HSV_VERMELHO_MIN = [0, 100, 100]
 HSV_VERMELHO_MAX = [10, 255, 255]
 HSV_VERDE_MIN = [40, 80, 70]
@@ -35,20 +35,19 @@ COIL_ATUADOR_1 = 2
 COIL_ATUADOR_2 = 3
 
 
-ENDERECO_SENSOR_CAPACITIVO = 0
-ENDERECO_SENSOR_INDUTIVO = 1
+ENDERECO_SENSOR_OPTICO = 0
 
 
-USAR_SENSOR = True  # Habilita o I1 somente para contagem
+USAR_SENSOR = True
 SENSOR_INVERTIDO = True
 
-ATRASO_ATUADOR_1 = 1.0  # calibrar no lab
+ATRASO_ATUADOR_1 = 1.0
 ATRASO_ATUADOR_2 = 1.0
 DURACAO_ACIONAMENTO = 1.0
 TEMPO_RECUO = 0.5
 
 # Limites da triagem
-LIMITE_VERMELHA = 0.10  # calibrar no lab
+LIMITE_VERMELHA = 0.10
 LIMITE_VERDE = 0.10
 
 contador, contador_A, contador_B, contador_C = 0, 0, 0, 0
@@ -59,10 +58,13 @@ produto_presente = False
 nivel_vermelho_maximo = 0
 nivel_verde_maximo = 0
 
+# Indica se existe uma peça reprovada aguardando confirmação do sensor
+reprovada_pendente = False
+
 agendamentos = []
 
-sensor_capacitivo_ultimo = False
-sensor_capacitivo_anterior = False
+sensor_optico_ultimo = False
+sensor_optico_anterior = False
 sensor_erro_avisado = False
 
 
@@ -75,23 +77,31 @@ def acionar(coil, valor):
         print("coil", coil, "->", valor)
 
 
-def ler_sensor_capacitivo():
+def ler_sensor_optico():
 
-    global sensor_capacitivo_ultimo, sensor_erro_avisado
+    global sensor_optico_ultimo, sensor_erro_avisado
+
     try:
-        resposta = conexao_clp.clp.read_discrete_inputs(ENDERECO_SENSOR_CAPACITIVO)
+        resposta = conexao_clp.clp.read_discrete_inputs(
+            ENDERECO_SENSOR_OPTICO
+        )
+
         if resposta.isError():
             if not sensor_erro_avisado:
                 print(f"Erro ao ler o sensor: {resposta}")
                 sensor_erro_avisado = True
         else:
-            sensor_capacitivo_ultimo = bool(resposta.bits[0]) != SENSOR_INVERTIDO
+            sensor_optico_ultimo = (
+                bool(resposta.bits[0]) != SENSOR_INVERTIDO
+            )
             sensor_erro_avisado = False
+
     except Exception as erro:
         if not sensor_erro_avisado:
             print(f"Erro ao ler o sensor: {erro}")
             sensor_erro_avisado = True
-    return sensor_capacitivo_ultimo
+
+    return sensor_optico_ultimo
 
 
 def registrar(**dados):
@@ -106,10 +116,11 @@ def atualizar_contagem_sensor():
         set_status(
             "opta",
             "Contagem",
-            f"Peças detectadas pelo I1: {contador_sensor}"
+            f"Peças detectadas pelo sensor óptico: {contador_sensor}"
         )
     except Exception as erro:
-        print(f"Erro ao atualizar contagem do I1 no dashboard: {erro}")
+        print(f"Erro ao atualizar contagem do sensor: {erro}")
+
 
 def agendar(coil, atraso):
     liga_em = time.monotonic() + atraso
@@ -196,20 +207,46 @@ try:
 
         teclas_anteriores = teclas_atuais
 
+        # Leitura do sensor óptico
+        if USAR_SENSOR:
+            sensor_optico_atual = ler_sensor_optico()
+
+            if sensor_optico_atual and not sensor_optico_anterior:
+
+                contador_sensor += 1
+                atualizar_contagem_sensor()
+
+                if reprovada_pendente:
+                    print("Sensor óptico: passagem de peça reprovada confirmada")
+
+                    # A reprovação já foi registrada pela câmera.
+                    # Apenas confirma a passagem e limpa o estado.
+                    reprovada_pendente = False
+
+                else:
+                    print("Sensor óptico: peça sem reprovação pendente -> aprovada")
+
+                    contador += 1
+                    contador_C += 1
+
+                    registrar(
+                        result="APROVADA",
+                        match_percent=0,
+                        color_name="outra cor",
+                        defect=None,
+                        details={
+                            "classificacao": "C",
+                            "contador_sensor_I1": contador_sensor
+                        }
+                    )
+
+            sensor_optico_anterior = sensor_optico_atual
+
         ret, frame = camera.read()
 
         if not ret:
             print("Não consegui capturar o frame")
             break
-
-        if USAR_SENSOR:
-            sensor_capacitivo_atual = ler_sensor_capacitivo()
-
-            if sensor_capacitivo_atual and not sensor_capacitivo_anterior:
-                contador_sensor += 1
-                atualizar_contagem_sensor()
-
-            sensor_capacitivo_anterior = sensor_capacitivo_atual
 
         cv2.imshow("Camera", frame)
 
@@ -244,7 +281,6 @@ try:
         nivel_vermelho = calculo_pixels(pixels_vermelhos, pixel_total)
         nivel_verde = calculo_pixels(pixels_verdes, pixel_total)
 
-
         tem_produto_agora = max(nivel_vermelho, nivel_verde) > 0.05
 
         if tem_produto_agora:
@@ -259,16 +295,30 @@ try:
 
             if not tem_produto_agora:
 
-                vermelho_detectado = nivel_vermelho_maximo >= LIMITE_VERMELHA
-                verde_detectado = nivel_verde_maximo >= LIMITE_VERDE
+                vermelho_detectado = (
+                    nivel_vermelho_maximo >= LIMITE_VERMELHA
+                )
+
+                verde_detectado = (
+                    nivel_verde_maximo >= LIMITE_VERDE
+                )
 
                 if vermelho_detectado and (
-                    not verde_detectado or nivel_vermelho_maximo >= nivel_verde_maximo
+                    not verde_detectado
+                    or nivel_vermelho_maximo >= nivel_verde_maximo
                 ):
-                    print(f"Peça vermelha ({nivel_vermelho_maximo:.2f}) -> atuador 1")
+
+                    print(
+                        f"Peça vermelha ({nivel_vermelho_maximo:.2f}) "
+                        "-> agenda atuador 1"
+                    )
+
                     agendar(COIL_ATUADOR_1, ATRASO_ATUADOR_1)
+
                     contador += 1
                     contador_A += 1
+                    reprovada_pendente = True
+
                     registrar(
                         result="REPROVADA",
                         match_percent=nivel_vermelho_maximo * 100,
@@ -281,10 +331,18 @@ try:
                     )
 
                 elif verde_detectado:
-                    print(f"Peça verde ({nivel_verde_maximo:.2f}) -> atuador 2")
+
+                    print(
+                        f"Peça verde ({nivel_verde_maximo:.2f}) "
+                        "-> agenda atuador 2"
+                    )
+
                     agendar(COIL_ATUADOR_2, ATRASO_ATUADOR_2)
+
                     contador += 1
                     contador_B += 1
+                    reprovada_pendente = True
+
                     registrar(
                         result="REPROVADA",
                         match_percent=nivel_verde_maximo * 100,
@@ -297,19 +355,7 @@ try:
                     )
 
                 else:
-                    print("Outra cor -> passa reto")
-                    contador += 1
-                    contador_C += 1
-                    registrar(
-                        result="APROVADA",
-                        match_percent=max(nivel_vermelho_maximo, nivel_verde_maximo) * 100,
-                        color_name="outra cor",
-                        defect=None,
-                        details={
-                            "classificacao": "C",
-                            "contador_sensor_I1": contador_sensor
-                        }
-                    )
+                    print("Outra cor ou abaixo do limite -> aguarda sensor óptico")
 
                 nivel_vermelho_maximo = 0
                 nivel_verde_maximo = 0
