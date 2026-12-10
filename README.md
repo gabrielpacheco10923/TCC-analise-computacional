@@ -2,7 +2,7 @@
 
 Sistema de inspeção e triagem de peças em esteira usando Python, OpenCV e Arduino Opta. TCC do curso Técnico em Automação Industrial, IFSP campus Suzano.
 
-**Autores:** [PREENCHER]
+**Autor:** [Gabriel Pereira Pacheco]
 
 ## Como funciona
 
